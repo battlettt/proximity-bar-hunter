@@ -1,0 +1,775 @@
+<meta charset="utf-8">
+<title>Proximity Bar Hunter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Dark-first by intent: this is used after dark, on a street.
+   Accent is sodium-vapour amber — the colour of the streetlights you're walking under. */
+:root{
+  --bg:#F5F7FA; --panel:#ffffff; --panel-2:#F0F3F7; --ink:#0F1723; --ink-2:#46566B;
+  --ink-3:#7A8A9C; --line:#DFE5EC; --line-2:#C6D0DA;
+  --accent:#C77700; --accent-ink:#ffffff; --good:#12855A; --warn:#9A6600; --bad:#C0453C;
+  --fence:#C77700; --map-bg:#E8EDF2; --road:#ffffff; --road-2:#F2F5F8; --block:#DEE5EC;
+  --shadow:0 1px 2px rgba(15,23,35,.05),0 8px 24px rgba(15,23,35,.07);
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --sans:"Barlow",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --disp:"Barlow Semi Condensed","Barlow",-apple-system,"Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0D1117; --panel:#151B24; --panel-2:#1C242F; --ink:#E6EDF3; --ink-2:#9BA9B8;
+  --ink-3:#6B7A8C; --line:#232D3A; --line-2:#33404F;
+  --accent:#FFB020; --accent-ink:#1A1206; --good:#3FCF8E; --warn:#E8A33D; --bad:#E5736B;
+  --fence:#FFB020; --map-bg:#0A0E13; --road:#1E2732; --road-2:#171E27; --block:#131A22;
+  --shadow:0 1px 2px rgba(0,0,0,.5),0 8px 26px rgba(0,0,0,.4);
+}}
+:root[data-theme="dark"]{
+  --bg:#0D1117; --panel:#151B24; --panel-2:#1C242F; --ink:#E6EDF3; --ink-2:#9BA9B8;
+  --ink-3:#6B7A8C; --line:#232D3A; --line-2:#33404F;
+  --accent:#FFB020; --accent-ink:#1A1206; --good:#3FCF8E; --warn:#E8A33D; --bad:#E5736B;
+  --fence:#FFB020; --map-bg:#0A0E13; --road:#1E2732; --road-2:#171E27; --block:#131A22;
+  --shadow:0 1px 2px rgba(0,0,0,.5),0 8px 26px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+  font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:14px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.brand{font-family:var(--disp);font-weight:700;letter-spacing:.01em;font-size:19px;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none}
+.tagline{color:var(--ink-3);font-size:12.5px;margin-left:2px}
+.spacer{flex:1}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:9px;
+  padding:7px 12px;font-size:13px;font-weight:500;transition:.14s;white-space:nowrap}
+.btn:hover{border-color:var(--line-2)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-weight:600}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.on{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.btn:disabled{opacity:.45;cursor:default}
+.grid{display:grid;grid-template-columns:1.35fr 1fr;gap:14px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow);overflow:hidden}
+.card-h{padding:11px 13px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.card-t{font-family:var(--disp);font-weight:700;font-size:14px;letter-spacing:.04em;text-transform:uppercase}
+.mapwrap{position:relative;background:var(--map-bg);aspect-ratio:1/.82;width:100%}
+@media(max-width:900px){.mapwrap{aspect-ratio:1/.9}}
+svg.map{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+svg.map:active{cursor:grabbing}
+.controls{padding:11px 13px;display:flex;flex-direction:column;gap:10px;border-bottom:1px solid var(--line)}
+.row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);font-weight:600;min-width:74px}
+select,input[type=number]{font:inherit;font-size:13px;background:var(--panel-2);color:var(--ink);
+  border:1px solid var(--line);border-radius:8px;padding:6px 9px;max-width:100%}
+input[type=range]{accent-color:var(--accent);flex:1;min-width:110px}
+.chip{font-size:12px;padding:5px 10px;border-radius:99px;border:1px solid var(--line);
+  background:var(--panel-2);transition:.14s;font-weight:500}
+/* filters use a tinted state, not solid amber — solid amber is reserved for alerts,
+   so the one thing that must catch your eye on a dark street still does */
+.chip.on{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent);
+  border-color:color-mix(in srgb,var(--accent) 42%,transparent)}
+.list{max-height:520px;overflow-y:auto}
+.v{display:flex;gap:11px;padding:11px 13px;border-bottom:1px solid var(--line);
+  cursor:pointer;align-items:center;transition:.1s}
+.v:hover{background:var(--panel-2)}
+.v.sel{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.v-main{flex:1;min-width:0}
+.v-name{font-family:var(--disp);font-weight:600;font-size:16px;letter-spacing:.005em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v-meta{font-size:11.5px;color:var(--ink-3);margin-top:2px;display:flex;gap:7px;flex-wrap:wrap}
+.v-price{text-align:right;flex:none}
+.price{font-family:var(--mono);font-weight:700;font-size:15px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.price.none{color:var(--ink-3);font-size:12px;font-weight:400;font-family:var(--sans)}
+.fresh{font-size:10.5px;margin-top:2px;font-weight:500}
+.f-good{color:var(--good)}.f-mid{color:var(--warn)}.f-old{color:var(--bad)}
+.badge{font-size:10px;text-transform:uppercase;letter-spacing:.05em;font-weight:700;
+  padding:2px 6px;border-radius:5px;background:var(--panel-2);border:1px solid var(--line);color:var(--ink-3)}
+.badge.cheap{background:color-mix(in srgb,var(--good) 17%,transparent);color:var(--good);border-color:transparent}
+.badge.dear{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad);border-color:transparent}
+.empty{padding:28px 16px;text-align:center;color:var(--ink-3);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line)}
+.stat{background:var(--panel);padding:10px 11px}
+.stat-v{font-family:var(--mono);font-weight:700;font-size:19px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.stat-l{font-size:10.5px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.05em;margin-top:1px;font-weight:600}
+.verdict{padding:11px 13px;font-size:12.5px;border-top:1px solid var(--line);line-height:1.5}
+.verdict b{font-weight:650}
+.v-yes{background:color-mix(in srgb,var(--good) 11%,transparent)}
+.v-no{background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:60;
+  align-items:flex-end;justify-content:center;backdrop-filter:blur(2px)}
+.sheet.open{display:flex}
+.sheet-in{background:var(--panel);width:100%;max-width:540px;max-height:88vh;overflow-y:auto;
+  border-radius:16px 16px 0 0;border:1px solid var(--line);border-bottom:none}
+@media(min-width:640px){.sheet{align-items:center}.sheet-in{border-radius:16px;border-bottom:1px solid var(--line)}}
+.sheet-h{position:sticky;top:0;background:var(--panel);padding:15px;border-bottom:1px solid var(--line);
+  display:flex;align-items:flex-start;gap:11px;z-index:2}
+.pl{display:flex;justify-content:space-between;align-items:center;padding:9px 15px;border-bottom:1px solid var(--line);gap:10px}
+.pl:last-child{border-bottom:none}
+.pl-n{font-size:13.5px}
+.pl-s{font-size:11px;color:var(--ink-3);margin-top:1px}
+.toast{position:fixed;left:50%;transform:translateX(-50%) translateY(-140%);top:14px;z-index:90;
+  background:var(--accent);color:var(--accent-ink);padding:11px 15px;border-radius:11px;
+  box-shadow:0 8px 30px rgba(0,0,0,.3);transition:transform .34s cubic-bezier(.2,1.3,.4,1);
+  max-width:min(430px,92vw);cursor:pointer}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.toast-t{font-family:var(--disp);font-weight:700;font-size:15px;letter-spacing:.01em;display:flex;align-items:center;gap:7px}
+.toast-b{font-size:12.5px;opacity:.92;margin-top:3px}
+.hunt{padding:11px 13px;background:color-mix(in srgb,var(--accent) 11%,transparent);
+  border-bottom:1px solid var(--line);font-size:12.5px;display:none;gap:10px;align-items:center}
+.hunt.on{display:flex}
+.pulse{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none;animation:p 1.5s infinite}
+@keyframes p{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.8)}}
+.kb{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;padding:13px}
+.kb button{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;
+  padding:14px 0;font-size:19px;font-weight:600;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.kb button:active{background:var(--accent);color:var(--accent-ink)}
+.amt{font-family:var(--mono);font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;padding:16px 0 6px;letter-spacing:-.03em}
+.note{font-size:11.5px;color:var(--ink-3);padding:0 15px 13px;line-height:1.5}
+.seg{display:flex;background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:2px;gap:2px}
+.seg button{padding:5px 11px;border-radius:7px;font-size:12.5px;font-weight:550;color:var(--ink-3)}
+.seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.legend{display:flex;gap:11px;padding:8px 13px;font-size:11px;color:var(--ink-3);
+  border-top:1px solid var(--line);flex-wrap:wrap;align-items:center}
+.lg{display:flex;align-items:center;gap:5px}
+.sw{width:9px;height:9px;border-radius:50%;flex:none}
+.foot{margin:16px 0 30px;font-size:11.5px;color:var(--ink-3);line-height:1.6}
+
+@media(max-width:560px){
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .stat-v{font-size:17px}
+  .wrap{padding:10px}
+  .lbl{min-width:0;flex-basis:100%}
+  .legend{gap:8px;font-size:10.5px}
+  .brand{font-size:15px}
+}
+.legend > *{min-width:0}
+#maphint{white-space:normal}
+.stat-v{overflow-wrap:anywhere}
+button:focus-visible,select:focus-visible,input:focus-visible{
+  outline:2px solid var(--accent);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.foot code{font-family:var(--mono);font-size:11px;background:var(--panel);padding:1px 5px;
+  border-radius:4px;border:1px solid var(--line)}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="brand"><span class="dot"></span>Proximity Bar Hunter</div>
+  <div class="tagline">know what it costs before you walk in</div>
+  <div class="spacer"></div>
+  <button class="btn" id="theme">◐</button>
+  <button class="btn" id="reset">Reset data</button>
+</header>
+
+<div class="grid">
+  <div>
+    <div class="card">
+      <div class="hunt" id="huntbar">
+        <span class="pulse"></span>
+        <span id="hunttext"></span>
+        <div class="spacer"></div>
+        <button class="btn" id="stophunt">Stop</button>
+      </div>
+      <div class="mapwrap">
+        <svg class="map" id="map" viewBox="0 0 1000 820" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+      <div class="legend">
+        <span class="lg"><span class="sw" style="background:var(--good)"></span>under budget</span>
+        <span class="lg"><span class="sw" style="background:var(--ink-3)"></span>over budget</span>
+        <span class="lg"><span class="sw" style="background:var(--line-2)"></span>no price yet</span>
+        <span class="lg"><span class="sw" style="background:var(--fence);opacity:.5"></span>armed geofence</span>
+        <div class="spacer"></div>
+        <span id="maphint">drag the blue dot to walk</span>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="card-h">
+        <span class="card-t">Price spread</span>
+        <span style="font-size:11.5px;color:var(--ink-3)" id="spreadsku"></span>
+        <div class="spacer"></div>
+        <span style="font-size:11px;color:var(--ink-3)">within <b id="spreadr"></b>m</span>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="stat-v" id="s-lo">—</div><div class="stat-l">cheapest</div></div>
+        <div class="stat"><div class="stat-v" id="s-md">—</div><div class="stat-l">median</div></div>
+        <div class="stat"><div class="stat-v" id="s-hi">—</div><div class="stat-l">dearest</div></div>
+        <div class="stat"><div class="stat-v" id="s-sp">—</div><div class="stat-l">spread</div></div>
+      </div>
+      <div class="verdict" id="verdict"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <div class="row">
+        <span class="lbl">Drink</span>
+        <select id="sku" style="flex:1"></select>
+      </div>
+      <div class="row">
+        <span class="lbl">Max price</span>
+        <input type="range" id="cap" min="200" max="1600" step="10">
+        <span class="price" id="capv" style="font-size:14px;min-width:56px;text-align:right"></span>
+      </div>
+      <div class="row">
+        <span class="lbl">Radius</span>
+        <input type="range" id="rad" min="150" max="1200" step="50">
+        <span class="price" id="radv" style="font-size:14px;min-width:56px;text-align:right"></span>
+      </div>
+      <div class="row" id="cats"></div>
+      <div class="row">
+        <button class="chip" id="openonly">Open now</button>
+        <div class="spacer"></div>
+        <div class="seg">
+          <button id="by-dist" class="on">Nearest</button>
+          <button id="by-price">Cheapest</button>
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn primary" id="starthunt" style="flex:1">Start hunt</button>
+        <button class="btn" id="gps" title="Use real GPS">Use my GPS</button>
+      </div>
+    </div>
+    <div class="card-h" style="border-top:none">
+      <span class="card-t" id="count"></span>
+      <div class="spacer"></div>
+      <span style="font-size:11px;color:var(--ink-3)" id="cover"></span>
+    </div>
+    <div class="list" id="list"></div>
+  </div>
+</div>
+
+<div class="foot">
+  <b>Demo seed data.</b> Venues and prices here are generated, not real — the point is to exercise the
+  model and the maths, not to quote any actual bar. Real venues import from OpenStreetMap
+  (<code>amenity=pub|bar</code>); prices come from the seeding walk described in Data Strategy.<br>
+  Contributions and prices you add persist in <code>localStorage</code> on this device only.
+</div>
+</div>
+
+<div class="sheet" id="sheet"><div class="sheet-in" id="sheet-in"></div></div>
+<div class="toast" id="toast"><div class="toast-t" id="toast-t"></div><div class="toast-b" id="toast-b"></div></div>
+
+<script>
+"use strict";
+/* ---------- deterministic PRNG so the seed set is stable across reloads ---------- */
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
+  t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+/* ---------- SKUs: the standardisation layer. Small on purpose. ---------- */
+const SKUS=[
+  {id:1,name:"Pint — draught lager",cat:"beer",base:480},
+  {id:2,name:"Pint — draught ale",cat:"beer",base:495},
+  {id:3,name:"Pint — stout",cat:"beer",base:520},
+  {id:4,name:"Bottled beer — imported",cat:"beer",base:520},
+  {id:5,name:"Glass — house red (175ml)",cat:"wine",base:610},
+  {id:6,name:"Glass — house white (175ml)",cat:"wine",base:600},
+  {id:7,name:"Bottle — house wine",cat:"wine",base:2100},
+  {id:8,name:"Single — house spirit (25ml)",cat:"spirit",base:420},
+  {id:9,name:"Double — house spirit (50ml)",cat:"spirit",base:680},
+  {id:10,name:"Cocktail — house",cat:"cocktail",base:950},
+  {id:11,name:"Cocktail — signature",cat:"cocktail",base:1250},
+  {id:12,name:"Soft drink — cola (330ml)",cat:"soft",base:270},
+  {id:13,name:"Coffee — americano",cat:"soft",base:290},
+  {id:14,name:"Shot — tequila",cat:"spirit",base:450},
+  {id:15,name:"Half — draught lager",cat:"beer",base:270}
+];
+const CATS=[
+  {id:"pub",label:"Pub",tier:.74},{id:"craft",label:"Craft",tier:1.06},
+  {id:"cocktail",label:"Cocktail",tier:1.34},{id:"wine",label:"Wine bar",tier:1.18},
+  {id:"sports",label:"Sports",tier:.83},{id:"hotel",label:"Hotel bar",tier:1.52}
+];
+const POPULAR=["Guinness","Negroni","Espresso martini","House IPA","Picklebacks",
+  "Sunday roast","Scotch egg","Old fashioned","Aperol spritz","Wings","Loaded fries","Sourdough pizza"];
+
+/* ---------- name generator: fictional, so no real business gets a made-up price ---------- */
+const N1=["Anchor","Crown","Ferryman","Lamplight","Quarry","Rook","Salt","Tannery","Verge","Windlass",
+  "Bellrope","Cordage","Dovecote","Ember","Foundry","Gantry","Harrow","Ironside","Junction","Kestrel",
+  "Larkspur","Mariner","Nettle","Oakum","Pilchard","Ransome","Sailmaker","Thimble","Undercroft","Vellum"];
+const N2=["& Compass","Arms","Tavern","Rooms","House","& Ledger","Vaults","Bar","& Sparrow","Social",
+  "Cellar","& Anvil","Yard","Lounge","& Twine","Parlour"];
+
+/* ---------- geo: metres-per-degree so the toy map maps onto real distances ---------- */
+const ORIGIN={lat:53.4084,lng:-2.9916}; /* arbitrary harbour-ish centre */
+const MPD_LAT=111320, MPD_LNG=111320*Math.cos(ORIGIN.lat*Math.PI/180);
+function toLatLng(x,y){return{lat:ORIGIN.lat+(410-y)/MPD_LAT,lng:ORIGIN.lng+(x-500)/MPD_LNG}}
+function toXY(lat,lng){return{x:500+(lng-ORIGIN.lng)*MPD_LNG,y:410-(lat-ORIGIN.lat)*MPD_LAT}}
+/* haversine — mirrors PostGIS ST_Distance(geography) */
+function haversine(a,b){const R=6371000,r=Math.PI/180;
+  const dLa=(b.lat-a.lat)*r,dLo=(b.lng-a.lng)*r;
+  const s=Math.sin(dLa/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)**2;
+  return 2*R*Math.asin(Math.sqrt(s))}
+
+/* ---------- street network for the SVG map ---------- */
+const ROADS=[];
+(function(){
+  for(let i=0;i<7;i++){const y=70+i*115;ROADS.push({a:{x:40,y},b:{x:960,y},w:i===3?15:9})}
+  for(let i=0;i<9;i++){const x=60+i*110;ROADS.push({a:{x,y:40},b:{x,y:780},w:i===4?15:9})}
+  ROADS.push({a:{x:60,y:760},b:{x:960,y:300},w:13});
+  ROADS.push({a:{x:40,y:180},b:{x:700,y:780},w:11});
+})();
+
+/* ---------- seed venues along the streets ---------- */
+function buildVenues(){
+  const rnd=mulberry(20260902);const out=[];const used=[];
+  for(let i=0;i<52;i++){
+    let x,y,tries=0;
+    do{ const r=ROADS[Math.floor(rnd()*ROADS.length)];const t=.08+rnd()*.84;
+        const off=(rnd()<.5?-1:1)*(14+rnd()*13);
+        const dx=r.b.x-r.a.x,dy=r.b.y-r.a.y,L=Math.hypot(dx,dy);
+        x=r.a.x+dx*t+(-dy/L)*off; y=r.a.y+dy*t+(dx/L)*off; tries++;
+    }while(tries<40&&(x<45||x>955||y<45||y>775||used.some(p=>Math.hypot(p.x-x,p.y-y)<44)));
+    used.push({x,y});
+    const cat=CATS[Math.floor(rnd()*CATS.length)];
+    const name=N1[Math.floor(rnd()*N1.length)]+" "+N2[Math.floor(rnd()*N2.length)];
+    const ll=toLatLng(x,y);
+    /* per-venue multiplier: tier plus real within-tier variance */
+    const mult=cat.tier*(.87+rnd()*.3);
+    const openH=rnd()<.22?16:12, closeH=rnd()<.35?1:rnd()<.5?0:23;
+    const v={id:"v"+i,name,cat:cat.id,catLabel:cat.label,x,y,lat:ll.lat,lng:ll.lng,
+      mult,openH,closeH,reports:[],items:[]};
+    /* price reports: append-only observations, some venues sparse or stale */
+    const coverage=rnd();
+    const nSku=coverage<.1?0:coverage<.3?3:coverage<.65?7:12;
+    const pick=SKUS.slice().sort(()=>rnd()-.5).slice(0,nSku);
+    for(const s of pick){
+      const nRep=1+Math.floor(rnd()*4);
+      const truth=Math.round(s.base*mult/5)*5;
+      for(let k=0;k<nRep;k++){
+        const noise=Math.round((rnd()-.5)*24/5)*5;
+        const ageDays=Math.floor(rnd()*rnd()*150);
+        v.reports.push({sku:s.id,price:Math.max(100,truth+noise),
+          age:ageDays,src:k===0?"seed":"user"});
+      }
+    }
+    const nItems=Math.floor(rnd()*4);
+    for(let k=0;k<nItems;k++){
+      const it=POPULAR[Math.floor(rnd()*POPULAR.length)];
+      if(!v.items.some(o=>o.name===it))v.items.push({name:it,votes:3+Math.floor(rnd()*22)});
+    }
+    v.items.sort((a,b)=>b.votes-a.votes);
+    out.push(v);
+  }
+  return out;
+}
+
+/* ---------- consensus: median of reports inside the 120-day window ---------- */
+const WINDOW=120;
+function consensus(v,skuId){
+  const rs=v.reports.filter(r=>r.sku===skuId&&r.age<=WINDOW);
+  if(!rs.length)return null;
+  const ps=rs.map(r=>r.price).sort((a,b)=>a-b);
+  const m=ps.length%2?ps[(ps.length-1)/2]:Math.round((ps[ps.length/2-1]+ps[ps.length/2])/2);
+  return{price:m,count:rs.length,last:Math.min(...rs.map(r=>r.age))};
+}
+const money=p=>"£"+(p/100).toFixed(2);
+function freshness(last){
+  if(last<=14)return{cls:"f-good",txt:last===0?"today":last+"d ago"};
+  if(last<=45)return{cls:"f-mid",txt:last+"d ago"};
+  return{cls:"f-old",txt:last+"d ago — unconfirmed"};
+}
+
+/* ---------- state ---------- */
+const LS="pbh.v1";
+let VENUES=buildVenues();
+let S={sku:1,cap:900,rad:400,cats:new Set(CATS.map(c=>c.id)),openOnly:false,
+  sort:"dist",sel:null,pos:{x:500,y:410},hunting:false,fences:[],visited:new Set(),
+  boundary:null,gpsWatch:null};
+/* restore user contributions only — never the generated seed */
+try{const raw=localStorage.getItem(LS);if(raw){const d=JSON.parse(raw);
+  if(d.contrib)for(const c of d.contrib){const v=VENUES.find(v=>v.id===c.v);
+    if(v)v.reports.push({sku:c.s,price:c.p,age:0,src:"user"})}}}catch(e){}
+function persist(){try{const contrib=[];for(const v of VENUES)for(const r of v.reports)
+  if(r.src==="user"&&r.age===0)contrib.push({v:v.id,s:r.sku,p:r.price});
+  localStorage.setItem(LS,JSON.stringify({contrib}))}catch(e){}}
+
+const $=s=>document.querySelector(s);
+const el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!=null)n.textContent=x;return n};
+function posLL(){return toLatLng(S.pos.x,S.pos.y)}
+
+/* ---------- the nearby query — mirrors the ST_DWithin SQL ---------- */
+/* applyCap=false is used by the spread panel: the cap is a shopping filter, but
+   truncating the top of the distribution would compress the very number the
+   go/no-go test depends on. Analysis sees the real market; the list sees your cap. */
+function nearby(applyCap){
+  if(applyCap===undefined)applyCap=true;
+  const me=posLL();
+  let rows=VENUES.map(v=>{
+    const d=haversine(me,{lat:v.lat,lng:v.lng});
+    const c=consensus(v,S.sku);
+    return{v,d,c};
+  }).filter(r=>r.d<=S.rad)
+    .filter(r=>S.cats.has(r.v.cat))
+    .filter(r=>!S.openOnly||isOpen(r.v));
+  if(applyCap)rows=rows.filter(r=>!r.c||r.c.price<=S.cap);
+  rows.sort(S.sort==="dist"?(a,b)=>a.d-b.d
+    :(a,b)=>(a.c?a.c.price:9e9)-(b.c?b.c.price:9e9)||a.d-b.d);
+  return rows;
+}
+function isOpen(v){const h=new Date().getHours();
+  return v.closeH>v.openH?(h>=v.openH&&h<v.closeH):(h>=v.openH||h<v.closeH)}
+
+/* ---------- geofence selection: the 18 + boundary rule ---------- */
+const FENCE_LIMIT=18, FENCE_R=75, BOUNDARY_R=300; /* native app uses ~1000m; scaled to this 1km demo map so it is reachable */
+function armFences(){
+  const me=posLL();
+  const cands=nearby().filter(r=>r.c&&r.c.price<=S.cap);
+  S.fences=cands.slice(0,FENCE_LIMIT).map(r=>r.v.id);
+  S.boundary={...S.pos};
+  return S.fences.length;
+}
+function checkFences(){
+  if(!S.hunting)return;
+  const me=posLL();
+  /* boundary exit -> re-register, exactly as the native app would on wake */
+  if(S.boundary){
+    const b=toLatLng(S.boundary.x,S.boundary.y);
+    if(haversine(me,b)>BOUNDARY_R){
+      const n=armFences();
+      toast("Re-armed","Left the boundary — now watching the "+n+" nearest.");
+    }
+  }
+  for(const id of S.fences){
+    if(S.visited.has(id))continue;
+    const v=VENUES.find(v=>v.id===id);
+    const d=haversine(me,{lat:v.lat,lng:v.lng});
+    if(d<=FENCE_R){
+      S.visited.add(id);
+      const c=consensus(v,S.sku);
+      const all=nearby().filter(r=>r.c).map(r=>r.c.price);
+      const rank=all.filter(p=>p<c.price).length;
+      const sku=SKUS.find(s=>s.id===S.sku);
+      toast(v.name+" — "+money(c.price),
+        sku.name+", "+Math.round(d)+"m away"+(rank===0?" · cheapest nearby":""),v.id);
+      break;
+    }
+  }
+}
+let toastT, GESTURED=false;
+addEventListener("pointerdown",()=>{GESTURED=true},{once:true});
+addEventListener("keydown",()=>{GESTURED=true},{once:true});
+function toast(t,b,vid){
+  $("#toast-t").textContent=t;$("#toast-b").textContent=b;
+  $("#toast").classList.add("show");
+  $("#toast").onclick=()=>{$("#toast").classList.remove("show");if(vid)openSheet(vid)};
+  clearTimeout(toastT);toastT=setTimeout(()=>$("#toast").classList.remove("show"),5200);
+  /* vibrate needs a prior user gesture or the browser logs an error */
+  if(GESTURED&&navigator.vibrate)try{navigator.vibrate([40,60,40])}catch(e){}
+}
+
+/* ---------- map ---------- */
+const SVG="http://www.w3.org/2000/svg";
+function mk(t,a){const n=document.createElementNS(SVG,t);for(const k in a)n.setAttribute(k,a[k]);return n}
+function drawMap(){
+  const m=$("#map");m.textContent="";
+  const g=mk("g",{});m.appendChild(g);
+  /* blocks */
+  const rnd=mulberry(7);
+  for(let i=0;i<6;i++)for(let j=0;j<8;j++){
+    g.appendChild(mk("rect",{x:66+j*110,y:76+i*115,width:98,height:103,rx:3,
+      fill:"var(--block)",opacity:.85}));
+  }
+  for(const r of ROADS){
+    g.appendChild(mk("line",{x1:r.a.x,y1:r.a.y,x2:r.b.x,y2:r.b.y,
+      stroke:"var(--road)","stroke-width":r.w,"stroke-linecap":"round"}));
+  }
+  /* radius ring */
+  const rPx=S.rad;
+  g.appendChild(mk("circle",{cx:S.pos.x,cy:S.pos.y,r:rPx,fill:"var(--accent)","fill-opacity":.045,
+    stroke:"var(--accent)","stroke-opacity":.28,"stroke-width":1.5,"stroke-dasharray":"7 6"}));
+  /* boundary fence */
+  if(S.hunting&&S.boundary){
+    g.appendChild(mk("circle",{cx:S.boundary.x,cy:S.boundary.y,r:BOUNDARY_R,fill:"none",
+      stroke:"var(--fence)","stroke-opacity":.4,"stroke-width":2,"stroke-dasharray":"3 9"}));
+  }
+  const rows=nearby();const inView=new Set(rows.map(r=>r.v.id));
+  const prices=rows.filter(r=>r.c).map(r=>r.c.price);
+  const lo=prices.length?Math.min(...prices):0;
+  for(const v of VENUES){
+    const c=consensus(v,S.sku);
+    const armed=S.hunting&&S.fences.includes(v.id);
+    if(armed){
+      g.appendChild(mk("circle",{cx:v.x,cy:v.y,r:FENCE_R,fill:"var(--fence)",
+        "fill-opacity":S.visited.has(v.id)?.05:.13,stroke:"var(--fence)",
+        "stroke-opacity":S.visited.has(v.id)?.25:.6,"stroke-width":1.5}));
+    }
+    const vis=inView.has(v.id);
+    let fill="var(--line-2)";
+    if(c) fill = (vis&&c.price<=S.cap)?"var(--good)":"var(--ink-3)";
+    const cir=mk("circle",{cx:v.x,cy:v.y,r:vis?9:6.5,fill,
+      "fill-opacity":vis?1:.4,stroke:"var(--panel)","stroke-width":2,
+      style:"cursor:pointer"});
+    cir.addEventListener("click",e=>{e.stopPropagation();openSheet(v.id)});
+    g.appendChild(cir);
+    if(c&&vis&&c.price===lo&&prices.length>1){
+      g.appendChild(mk("circle",{cx:v.x,cy:v.y,r:15,fill:"none",stroke:"var(--good)",
+        "stroke-width":2,"stroke-opacity":.85}));
+    }
+    if(vis&&c&&rows.length<=14){
+      const t=mk("text",{x:v.x,y:v.y-15,"text-anchor":"middle","font-size":13,
+        fill:"var(--ink-2)","font-weight":600,"font-family":"JetBrains Mono, ui-monospace, monospace"});
+      t.textContent=money(c.price);g.appendChild(t);
+    }
+  }
+  /* me */
+  g.appendChild(mk("circle",{cx:S.pos.x,cy:S.pos.y,r:26,fill:"#3b82f6","fill-opacity":.16}));
+  const me=mk("circle",{cx:S.pos.x,cy:S.pos.y,r:11,fill:"#3b82f6",stroke:"#fff",
+    "stroke-width":3.5,style:"cursor:grab"});
+  me.id="me";g.appendChild(me);
+}
+
+/* ---------- list + spread ---------- */
+function render(){
+  drawMap();
+  const rows=nearby();
+  const list=$("#list");list.textContent="";
+  const prices=rows.filter(r=>r.c).map(r=>r.c.price);
+  const lo=prices.length?Math.min(...prices):null, hi=prices.length?Math.max(...prices):null;
+  const mkt=nearby(false).filter(r=>r.c).map(r=>r.c.price);
+  if(!rows.length){
+    const e=el("div","empty","Nothing matches. Widen the radius, raise the price cap, or re-enable a category.");
+    list.appendChild(e);
+  }
+  for(const r of rows){
+    const row=el("div","v"+(S.sel===r.v.id?" sel":""));
+    const main=el("div","v-main");
+    main.appendChild(el("div","v-name",r.v.name));
+    const meta=el("div","v-meta");
+    meta.appendChild(el("span",null,r.v.catLabel));
+    meta.appendChild(el("span",null,Math.round(r.d)+"m"));
+    if(!isOpen(r.v))meta.appendChild(el("span",null,"closed"));
+    if(r.v.items[0])meta.appendChild(el("span",null,"★ "+r.v.items[0].name));
+    main.appendChild(meta);
+    const pw=el("div","v-price");
+    if(r.c){
+      const p=el("div","price",money(r.c.price));
+      if(r.c.price===lo&&prices.length>1){const b=el("span","badge cheap","cheapest");
+        b.style.marginRight="6px";const w=el("div");w.style.display="flex";
+        w.style.alignItems="center";w.style.justifyContent="flex-end";w.appendChild(b);w.appendChild(p);
+        pw.appendChild(w);}
+      else if(r.c.price===hi&&prices.length>2){const b=el("span","badge dear","dearest");
+        b.style.marginRight="6px";const w=el("div");w.style.display="flex";
+        w.style.alignItems="center";w.style.justifyContent="flex-end";w.appendChild(b);w.appendChild(p);
+        pw.appendChild(w);}
+      else pw.appendChild(p);
+      const f=freshness(r.c.last);
+      pw.appendChild(el("div","fresh "+f.cls,r.c.count+" report"+(r.c.count>1?"s":"")+" · "+f.txt));
+    }else{
+      pw.appendChild(el("div","price none","no price"));
+      pw.appendChild(el("div","fresh f-old","add one →"));
+    }
+    row.appendChild(main);row.appendChild(pw);
+    row.addEventListener("click",()=>openSheet(r.v.id));
+    list.appendChild(row);
+  }
+  $("#count").textContent=rows.length+" venue"+(rows.length===1?"":"s");
+  const withP=rows.filter(r=>r.c&&r.c.last<=30).length;
+  $("#cover").textContent=rows.length?Math.round(100*withP/rows.length)+"% priced <30d":"";
+  /* spread panel */
+  $("#spreadsku").textContent=SKUS.find(s=>s.id===S.sku).name;
+  $("#spreadr").textContent=S.rad;
+  const v=$("#verdict");
+  if(mkt.length<3){
+    $("#s-lo").textContent=$("#s-md").textContent=$("#s-hi").textContent=$("#s-sp").textContent="—";
+    v.className="verdict";
+    v.innerHTML="Need at least three priced venues in range to judge the spread. Widen the radius.";
+  }else{
+    const srt=mkt.slice().sort((a,b)=>a-b);
+    const mlo=srt[0], mhi=srt[srt.length-1];
+    const md=srt.length%2?srt[(srt.length-1)/2]:Math.round((srt[srt.length/2-1]+srt[srt.length/2])/2);
+    const spread=(mhi-mlo)/mlo*100;
+    $("#s-lo").textContent=money(mlo);$("#s-md").textContent=money(md);
+    $("#s-hi").textContent=money(mhi);$("#s-sp").textContent=Math.round(spread)+"%";
+    if(spread>=40){v.className="verdict v-yes";
+      v.innerHTML="<b>Premise holds.</b> "+Math.round(spread)+"% between cheapest and dearest — "+
+        money(mhi-mlo)+" on the same drink within "+S.rad+"m. That gap is worth telling someone about.";}
+    else if(spread>=15){v.className="verdict";
+      v.innerHTML="<b>Marginal.</b> "+Math.round(spread)+"% spread. Real but thin — check a wider "+
+        "radius or a different drink before committing to this neighbourhood.";}
+    else{v.className="verdict v-no";
+      v.innerHTML="<b>No product here.</b> Only "+Math.round(spread)+"% between cheapest and dearest. "+
+        "Everyone charges the same, so the app would tell people what they can already assume.";}
+  }
+}
+
+/* ---------- venue sheet + contribution ---------- */
+let draft=null;
+function openSheet(id){
+  const v=VENUES.find(v=>v.id===id);S.sel=id;
+  const box=$("#sheet-in");box.textContent="";
+  const h=el("div","sheet-h");
+  const ht=el("div");ht.style.flex="1";
+  ht.appendChild(el("div",null,v.name)).style.cssText="font-weight:650;font-size:17px;letter-spacing:-.01em";
+  const d=haversine(posLL(),{lat:v.lat,lng:v.lng});
+  ht.appendChild(el("div",null,v.catLabel+" · "+Math.round(d)+"m away · "+
+    (isOpen(v)?"open now":"closed")+" · "+String(v.openH).padStart(2,"0")+":00–"+
+    String(v.closeH).padStart(2,"0")+":00"))
+    .style.cssText="font-size:12px;color:var(--ink-3);margin-top:3px";
+  h.appendChild(ht);
+  const x=el("button","btn","Close");x.onclick=closeSheet;h.appendChild(x);
+  box.appendChild(h);
+  if(v.items.length){
+    const ttl=el("div",null,"What people order");
+    ttl.style.cssText="padding:12px 15px 6px;font-size:11px;text-transform:uppercase;"+
+      "letter-spacing:.06em;color:var(--ink-3);font-weight:700";
+    box.appendChild(ttl);
+    const wr=el("div");wr.style.cssText="padding:0 15px 10px;display:flex;gap:6px;flex-wrap:wrap";
+    for(const it of v.items){const c=el("span","badge",it.name+" · "+it.votes);
+      c.style.textTransform="none";c.style.fontSize="11.5px";wr.appendChild(c)}
+    box.appendChild(wr);
+  }
+  const ttl2=el("div",null,"Prices");
+  ttl2.style.cssText="padding:10px 15px 6px;font-size:11px;text-transform:uppercase;"+
+    "letter-spacing:.06em;color:var(--ink-3);font-weight:700;border-top:1px solid var(--line)";
+  box.appendChild(ttl2);
+  for(const s of SKUS){
+    const c=consensus(v,s.id);
+    const row=el("div","pl");
+    const L=el("div");L.appendChild(el("div","pl-n",s.name));
+    if(c){const f=freshness(c.last);
+      const sub=el("div","pl-s");sub.innerHTML=c.count+" report"+(c.count>1?"s":"")+
+        ' · <span class="'+f.cls+'">'+f.txt+"</span>";L.appendChild(sub)}
+    else L.appendChild(el("div","pl-s","no reports"));
+    row.appendChild(L);
+    const R=el("div");R.style.cssText="display:flex;align-items:center;gap:8px";
+    if(c){const p=el("span","price",money(c.price));p.style.fontSize="15px";
+      if(c.last>WINDOW/2)p.style.opacity=".55";R.appendChild(p)}
+    const add=el("button","btn",c?"+":"Add");add.style.fontSize="12px";
+    add.onclick=()=>contribute(v,s);R.appendChild(add);
+    row.appendChild(R);box.appendChild(row);
+  }
+  $("#sheet").classList.add("open");render();
+}
+function closeSheet(){$("#sheet").classList.remove("open");S.sel=null;draft=null;render()}
+function contribute(v,s){
+  draft={v,s,digits:""};
+  const box=$("#sheet-in");box.textContent="";
+  const h=el("div","sheet-h");
+  const ht=el("div");ht.style.flex="1";
+  ht.appendChild(el("div",null,s.name)).style.cssText="font-weight:650;font-size:16px";
+  ht.appendChild(el("div",null,"at "+v.name)).style.cssText="font-size:12px;color:var(--ink-3);margin-top:2px";
+  h.appendChild(ht);
+  const x=el("button","btn","Cancel");x.onclick=()=>openSheet(v.id);h.appendChild(x);
+  box.appendChild(h);
+  const amt=el("div","amt","£0.00");amt.id="amt";box.appendChild(amt);
+  const kb=el("div","kb");
+  const keys=["1","2","3","4","5","6","7","8","9","⌫","0","✓"];
+  for(const k of keys){
+    const b=el("button",null,k);
+    if(k==="✓"){b.style.background="var(--accent)";b.style.color="var(--accent-ink)";b.style.borderColor="transparent"}
+    b.onclick=()=>{
+      if(k==="⌫")draft.digits=draft.digits.slice(0,-1);
+      else if(k==="✓"){
+        const p=parseInt(draft.digits||"0",10);
+        if(p<100||p>3000){toast("That looks wrong",money(p)+" for a "+s.name.toLowerCase()+
+          " — check it. Submitting anyway is allowed once you re-tap.");
+          if(!draft.warned){draft.warned=true;return}}
+        v.reports.push({sku:s.id,price:p,age:0,src:"user"});persist();
+        toast("Added","+"+money(p)+" at "+v.name);openSheet(v.id);return;
+      } else if(draft.digits.length<5)draft.digits+=k;
+      draft.warned=false;
+      $("#amt").textContent=money(parseInt(draft.digits||"0",10));
+    };
+    kb.appendChild(b);
+  }
+  box.appendChild(kb);
+  box.appendChild(el("div","note","Two taps and a number — the whole contribution flow. "+
+    "No free-text fields anywhere in this path, because free text means moderation, and moderation means a job. "+
+    "Your report joins the others; the shown price is their median, not your number."));
+}
+
+/* ---------- controls ---------- */
+const skuSel=$("#sku");
+for(const s of SKUS){const o=document.createElement("option");o.value=s.id;o.textContent=s.name;skuSel.appendChild(o)}
+skuSel.value=S.sku;
+skuSel.onchange=()=>{S.sku=+skuSel.value;if(S.hunting){S.visited.clear();armFences()}render()};
+const cap=$("#cap"),rad=$("#rad");
+cap.value=S.cap;rad.value=S.rad;
+$("#capv").textContent=money(S.cap);$("#radv").textContent=S.rad+"m";
+cap.oninput=()=>{S.cap=+cap.value;$("#capv").textContent=money(S.cap);
+  if(S.hunting){S.visited.clear();armFences()}render()};
+rad.oninput=()=>{S.rad=+rad.value;$("#radv").textContent=S.rad+"m";render()};
+const catsRow=$("#cats");
+for(const c of CATS){
+  const b=el("button","chip on",c.label);
+  b.onclick=()=>{S.cats.has(c.id)?S.cats.delete(c.id):S.cats.add(c.id);
+    b.classList.toggle("on");if(S.hunting){S.visited.clear();armFences()}render()};
+  catsRow.appendChild(b);
+}
+$("#openonly").onclick=function(){S.openOnly=!S.openOnly;this.classList.toggle("on");render()};
+$("#by-dist").onclick=function(){S.sort="dist";this.classList.add("on");$("#by-price").classList.remove("on");render()};
+$("#by-price").onclick=function(){S.sort="price";this.classList.add("on");$("#by-dist").classList.remove("on");render()};
+$("#sheet").onclick=e=>{if(e.target===$("#sheet"))closeSheet()};
+$("#reset").onclick=()=>{localStorage.removeItem(LS);VENUES=buildVenues();
+  S.visited.clear();S.hunting=false;$("#huntbar").classList.remove("on");
+  $("#starthunt").textContent="Start hunt";$("#starthunt").classList.add("primary");render()};
+$("#theme").onclick=()=>{const r=document.documentElement;
+  const cur=r.getAttribute("data-theme");
+  const dark=cur?cur==="dark":matchMedia("(prefers-color-scheme:dark)").matches;
+  r.setAttribute("data-theme",dark?"light":"dark")};
+
+/* ---------- hunt lifecycle ---------- */
+function startHunt(){
+  const n=armFences();
+  if(!n){toast("Nothing to hunt","No venues in range match your filters. Widen the radius or raise the cap.");return}
+  S.hunting=true;S.visited.clear();
+  $("#huntbar").classList.add("on");
+  $("#starthunt").textContent="Hunting…";$("#starthunt").classList.remove("primary");
+  updateHuntText();render();
+  toast("Hunt started","Watching the "+n+" nearest matches. Walk near one and it buzzes.");
+}
+function stopHunt(){
+  S.hunting=false;S.fences=[];S.boundary=null;S.visited.clear();
+  $("#huntbar").classList.remove("on");
+  $("#starthunt").textContent="Start hunt";$("#starthunt").classList.add("primary");
+  if(S.gpsWatch!=null){navigator.geolocation.clearWatch(S.gpsWatch);S.gpsWatch=null;
+    $("#gps").classList.remove("on");$("#maphint").textContent="drag the blue dot to walk"}
+  render();
+}
+function updateHuntText(){
+  $("#hunttext").innerHTML="Hunting — <b>"+S.fences.length+"</b> geofences armed"+
+    (S.visited.size?" · "+S.visited.size+" hit":"")+
+    " · iOS caps this at 20, so we watch the nearest "+FENCE_LIMIT+" and re-arm on boundary exit";
+}
+$("#starthunt").onclick=()=>{if(!S.hunting)startHunt()};
+$("#stophunt").onclick=stopHunt;
+
+/* ---------- movement: drag, or real GPS ---------- */
+const map=$("#map");
+let dragging=false;
+function svgPt(e){
+  const r=map.getBoundingClientRect();
+  const t=e.touches?e.touches[0]:e;
+  return{x:(t.clientX-r.left)/r.width*1000,y:(t.clientY-r.top)/r.height*820};
+}
+function moveTo(p){
+  S.pos.x=Math.max(10,Math.min(990,p.x));S.pos.y=Math.max(10,Math.min(810,p.y));
+  render();checkFences();if(S.hunting)updateHuntText();
+}
+map.addEventListener("pointerdown",e=>{
+  const p=svgPt(e);
+  if(Math.hypot(p.x-S.pos.x,p.y-S.pos.y)<50){dragging=true;map.setPointerCapture(e.pointerId);e.preventDefault()}
+});
+map.addEventListener("pointermove",e=>{if(dragging){moveTo(svgPt(e));e.preventDefault()}});
+map.addEventListener("pointerup",e=>{dragging=false;try{map.releasePointerCapture(e.pointerId)}catch(_){}} );
+map.addEventListener("pointercancel",()=>{dragging=false});
+
+$("#gps").onclick=function(){
+  if(S.gpsWatch!=null){navigator.geolocation.clearWatch(S.gpsWatch);S.gpsWatch=null;
+    this.classList.remove("on");$("#maphint").textContent="drag the blue dot to walk";return}
+  if(!navigator.geolocation){toast("No geolocation","This browser doesn't expose the Geolocation API.");return}
+  const btn=this;
+  navigator.geolocation.getCurrentPosition(()=>{
+    S.gpsWatch=navigator.geolocation.watchPosition(pos=>{
+      /* real coords map onto the demo grid relative to first fix */
+      if(!S.gpsOrigin)S.gpsOrigin={lat:pos.coords.latitude,lng:pos.coords.longitude};
+      const dLat=pos.coords.latitude-S.gpsOrigin.lat, dLng=pos.coords.longitude-S.gpsOrigin.lng;
+      moveTo({x:500+dLng*MPD_LNG,y:410-dLat*MPD_LAT});
+    },err=>{toast("GPS unavailable",err.message)},{enableHighAccuracy:true,maximumAge:2000});
+    btn.classList.add("on");
+    $("#maphint").textContent="following real GPS — walk about";
+    toast("GPS on","watchPosition works in a foreground tab. Screen stays on; this is the validation-walk mode.");
+  },err=>toast("Permission needed",err.message));
+};
+
+render();
+</script>

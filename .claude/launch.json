@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "pbh",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "5177", "--directory", "/Users/marcelslowly/Projects/proximity-bar-hunter"],
+      "port": 5177,
+      "autoPort": false
+    }
+  ]
+}
