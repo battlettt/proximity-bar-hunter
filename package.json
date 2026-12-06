@@ -1,0 +1,16 @@
+{
+  "name": "proximity-bar-hunter",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Crowdsourced drink price intelligence: Expo mobile app with CoreLocation geofencing, Quick-Price Telegram/SMS capture bot, PostGIS schema, and web simulator.",
+  "scripts": {
+    "test": "node --test tests/*.test.ts",
+    "bot": "node bot/server.ts",
+    "bot:cli": "node bot/cli.ts",
+    "web": "python3 -m http.server 5177"
+  },
+  "engines": {
+    "node": ">=22.6.0"
+  }
+}

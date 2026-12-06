@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "Proximity Bar Hunter",
+    "slug": "proximity-bar-hunter",
+    "version": "1.0.0",
+    "scheme": "pbh",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.proximitybarhunter.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Proximity Bar Hunter uses your location to rank nearby bar drink prices and show walking distances.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Hunt Mode monitors up to 18 nearby bar geofences plus a 1 km boundary fence in the background so your phone can buzz when you walk past a cheap drink.",
+        "UIBackgroundModes": [
+          "location"
+        ]
+      }
+    },
+    "android": {
+      "package": "com.proximitybarhunter.app",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "POST_NOTIFICATIONS",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow Proximity Bar Hunter to buzz in your pocket when you walk past a cheap drink in Hunt Mode.",
+          "locationWhenInUsePermission": "Allow Proximity Bar Hunter to show nearby bar drink prices.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "sounds": []
+        }
+      ],
+      "expo-task-manager"
+    ]
+  }
+}
